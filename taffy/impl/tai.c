@@ -521,7 +521,7 @@ static unsigned int clip_alignment(Alignment *aln, Alignment *p_aln, int64_t sta
 
         // we need to find the cut point by counting off left_trim non-gap bases from the end of the reference row
         int64_t cut_point = 0;
-        for(int64_t cut_count = 0; cut_count < left_trim && cut_point < aln->row->length; ++cut_point) {
+        for(int64_t cut_count = 0; cut_count < left_trim && cut_point < aln->column_number; ++cut_point) {
             if (aln->row->bases[cut_point] != '-') {
                 ++cut_count;
             }
