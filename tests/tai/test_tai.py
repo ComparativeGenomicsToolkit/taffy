@@ -291,6 +291,33 @@ def test_view_first_block_past_zero_with_prev_contig():
     sys.stderr.write("\tOK\n")
 
 
+def test_view_clip_gapped_reference():
+    """clip_alignment must cut at the requested start when the reference row has gaps.
+
+    The left cut used to stop at column row->length, which counts bases and not columns. With enough
+    gaps before the requested start, bases from before the region were returned.
+    """
+    sys.stderr.write(" * clip regression: gaps in the reference row don't move the region start")
+    sys.stderr.flush()
+    maf_path = './tests/tai/test_clip_gapped_reference.maf'
+    taf_path = './tests/tai/test_clip_gapped_reference.taf'
+    with open(maf_path, 'w') as f:
+        f.write('##maf version=1 scoring=N/A\n\n')
+        f.write('a\ns\trefA.chrA\t100\t6\t+\t1000\tAC--------GTAC\ns\tother.chrZ\t10\t14\t+\t1000\tACTTTTTTTTGTAC\n')
+    subprocess.check_call(['./bin/taffy', 'view', '-i', maf_path, '-o', taf_path])
+    for path in (maf_path, taf_path):
+        subprocess.check_call(['./bin/taffy', 'index', '-i', path])
+        for start in range(100, 106):
+            out = subprocess.check_output(['./bin/taffy', 'view', '-i', path, '-m',
+                                           '-r', 'refA.chrA:{}-106'.format(start)]).decode('utf-8')
+            rows = [line.split() for line in out.splitlines() if line.startswith('s\trefA.chrA')]
+            assert len(rows) == 1, "expected 1 reference row, got: {!r}".format(out)
+            assert int(rows[0][2]) == start, "expected start {}, got: {!r}".format(start, out)
+            assert rows[0][6].replace('-', '') == 'ACGTAC'[start - 100:], "wrong bases for start {}: {!r}".format(start, out)
+    subprocess.check_call(['rm', '-f', maf_path, maf_path + '.tai', taf_path, taf_path + '.tai'])
+    sys.stderr.write("\t\tOK\n")
+
+
 sys.stderr.write("Running tai tests...\n")
 maf_path_in = './tests/evolverMammals.maf'
 maf_path = './tests/tai/evolverMammals.maf'
@@ -320,5 +347,7 @@ test_tai_taf_1bp_extractions(taf_path, maf_path, 5)
 test_view_missing_region_does_not_error()
 test_view_clip_zero_length_row()
 test_view_first_block_past_zero_with_prev_contig()
+
+test_view_clip_gapped_reference()
 
 subprocess.check_call(['rm', '-f', taf_path, taf_rle_path, maf_path])
